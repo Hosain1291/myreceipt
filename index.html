@@ -126,6 +126,7 @@ table{border-collapse:collapse;width:100%}
 .ok.no{color:var(--red)}
 .ok.new{animation:pop .45s ease-out both}
 @keyframes pop{0%{opacity:0;transform:scale(1.4)}100%{opacity:1;transform:none}}
+.dv{max-width:820px;margin-bottom:14px}.dv .info th{width:6.5em}.dv .amt{border-width:1px}.dv .items,.dv .info,.prog{border-width:1px 0 1px 0;border-top:2px solid var(--lea)}
 .prog{border:2px solid light-dark(#555,#aaa);font-size:13px}
 .prog th,.prog td{border:1px solid light-dark(#999,#666);padding:6px 8px;text-align:center}
 .prog th{background:var(--soft)}.prog td:last-child{text-align:left}
@@ -325,18 +326,16 @@ function vDoc(d){
    ${d.status==='반려'||d.status==='회수'?'<button class="btn" id="aDel" style="color:var(--red)">문서 삭제</button><a class="btn pri" href="#new" style="display:inline-grid;place-items:center;text-decoration:none">다시 작성</a>':''}</div>
   ${cur?`<div class="turn"><b>${esc(cur.t)} ${esc(cur.n)}</b>님이 문서를 검토하고 있습니다<span class="dots"></span></div>`:''}
   <div class="card" style="margin-bottom:14px;max-width:820px"><h2>결재 진행 현황</h2><table class="prog stack"><thead><tr><th>순번</th><th>직급</th><th>결재자</th><th>상태</th><th>결재 일시</th><th>결재 의견</th></tr></thead><tbody>${d.line.map((l,i)=>{const st=i===0?'기안':l.s==='승인'?'승인':l.s==='반려'?'반려':d.status==='진행'&&i===d.step?'검토 중':d.status==='진행'?'대기':'-';return`<tr class="${i===justStamped?'hl':''}"><td>${i+1}</td><td>${esc(l.t)}</td><td>${esc(l.n)}</td><td><span class="st st-${esc(st.replace(' ',''))}">${esc(st)}</span></td><td>${esc(i===0?(l.at||d.created):(l.at||''))}</td><td>${esc(i===0?(d.memo||''):(l.c||''))}</td></tr>`}).join('')}</tbody></table></div>
-  <article class="paper"><div class="ph"><div><div class="co">${esc(d.company||cfg.company)}</div><h1 class="pt">지출결의서</h1></div>
-   <table class="sign"><tr><th rowspan="3" class="v">결<br>재</th>${d.line.map(l=>`<th>${esc(l.t)}</th>`).join('')}</tr><tr>${cells}</tr><tr>${d.line.map(l=>`<td class="dt">${l.d?esc(md(l.d)):''}</td>`).join('')}</tr></table></div>
-   <table class="info"><tr><th>문서번호</th><td>${esc(d.no)}</td></tr><tr><th>기안일</th><td>${esc(d.created)}</td></tr><tr><th>기안부서</th><td>${esc(d.dept)}</td></tr><tr><th>기안자</th><td>${esc(d.drafter)}</td></tr><tr><th>제목</th><td>${esc(d.title)}</td></tr><tr><th>상태</th><td><span class="tag t-${esc(d.status)}">${esc(d.status==='진행'?'결재중':d.status)}</span>${d.done?' · '+esc(d.done):''}</td></tr></table>
-   <div class="amt"><span>일금 <b>${esc(hangul(d.total))}</b> 원정</span><span>(₩${won(d.total)})</span></div>
+  <div class="card dv"><h2>문서 정보</h2>
+   <table class="info"><tr><th>문서번호</th><td>${esc(d.no)}</td><th>상태</th><td><span class="tag t-${esc(d.status)}">${esc(d.status==='진행'?'결재중':d.status)}</span>${d.done?' '+esc(d.done):''}</td></tr><tr><th>기안부서</th><td>${esc(d.dept)}</td><th>기안자</th><td>${esc(d.drafter)}</td></tr><tr><th>기안일시</th><td>${esc(d.created)}</td><th>양식</th><td>지출결의</td></tr><tr><th>제목</th><td colspan="3">${esc(d.title)}</td></tr></table></div>
+  ${d.line.filter(l=>l.s==='반려'&&l.c).map(l=>`<div class="rej"><b>${esc(l.t)} ${esc(l.n)} 반려 의견</b><br>${esc(l.c)}</div>`).join('')}
+  <div class="card dv"><h2>지출 내역</h2>
+   <div class="amt"><span>청구 금액 <b>${won(d.total)}원</b></span><span class="note">일금 ${esc(hangul(d.total))}원정</span></div>
    <table class="items stack"><thead><tr><th>No</th><th>일자</th><th>사용처</th><th>계정과목</th><th>결제수단</th><th>금액</th></tr></thead>
    <tbody>${d.items.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(md(r.date))}</td><td>${esc(r.place)}${r.memo?`<br><small class="note">${esc(r.memo)}</small>`:''}</td><td>${esc(r.cat)}</td><td>${esc(r.method)}</td><td class="n">${won(r.amount)}</td></tr>`).join('')}</tbody>
-   <tfoot><tr><td colspan="5" style="text-align:center">합 계</td><td class="n">${won(d.total)}</td></tr></tfoot></table>
-   <div class="memo"><h4>적 요</h4>${esc(d.memo||'위와 같이 지출하였음.')}</div>
-   ${d.line.filter(l=>l.s==='반려'&&l.c).map(l=>`<div class="rej"><b>${esc(l.t)} ${esc(l.n)} 반려 의견</b><br>${esc(l.c)}</div>`).join('')}
-   <div class="att" id="att"></div>
-   <div class="pf">위 금액을 청구하오니 결재하여 주시기 바랍니다.<br>${esc(d.date.replace(/-/g,'. '))}.<br><span>기안자 ${esc(d.drafter)}</span></div>
-  </article>`;
+   <tfoot><tr><td colspan="5" style="text-align:center">합계</td><td class="n">${won(d.total)}</td></tr></tfoot></table>
+   <div class="memo"><h4>적요</h4>${esc(d.memo||'(없음)')}</div></div>
+  <div class="card dv"><h2>첨부 파일</h2><div class="att" id="att"></div><p class="note" id="attNone">${d.items.some(r=>r.img)?'':'첨부된 영수증 사진이 없습니다.'}</p></div>`;
   justStamped=-1;
   $('#back').onclick=()=>{openId=null;show()};
   if(false){$('#aYes').onclick=async()=>{cur.s='승인';cur.d=today();justStamped=d.step;d.step++;if(d.step>=d.line.length){d.status='완료';d.done=nowStr()}await save(d);toast(d.status==='완료'?'최종 승인됐어요':'승인했어요');updWait();vDoc(d)};
