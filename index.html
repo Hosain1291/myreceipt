@@ -52,7 +52,7 @@ nav.tabs i{font-style:normal;color:var(--red);font-weight:700;margin-left:4px}
 <div class="shell">
 <aside class="side"><div class="sh">전자결재</div><nav class="tabs" id="tabs">
   <a href="#new" data-v="new" class="draft">기안하기</a>
-  <a href="#wait" data-v="wait">결재 대기함<i id="nWait" hidden></i></a>
+  <a href="#wait" data-v="wait">결재 진행함<i id="nWait" hidden></i></a>
   <a href="#receipts" data-v="receipts">영수증 관리</a>
   <a href="#docs" data-v="docs">결재 문서함</a>
   <a href="#stats" data-v="stats">지출 현황</a>
@@ -126,6 +126,13 @@ table{border-collapse:collapse;width:100%}
 .ok.no{color:var(--red)}
 .ok.new{animation:pop .45s ease-out both}
 @keyframes pop{0%{opacity:0;transform:scale(1.4)}100%{opacity:1;transform:none}}
+.prog{border:2px solid light-dark(#555,#aaa);font-size:13px}
+.prog th,.prog td{border:1px solid light-dark(#999,#666);padding:6px 8px;text-align:center}
+.prog th{background:var(--soft)}.prog td:last-child{text-align:left}
+.prog tr.hl td{background:light-dark(#fff8e1,#3b2f17)}
+.st{font-weight:700}.st-승인{color:var(--lea)}:root[data-theme=dark] .st-승인{color:#9cc0f5}.st-반려{color:var(--red)}.st-검토중{color:light-dark(#c06a00,#f0b45b)}.st-대기,.st--{color:var(--mut)}.st-기안{color:var(--ink)}
+.dots::after{content:"";animation:dots 1.5s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 .info{border:2px solid light-dark(#555,#aaa);font-size:14px;margin-bottom:16px}
 .info th,.info td{border:1px solid light-dark(#888,#777);padding:7px 10px;text-align:left}
 .info th{background:var(--soft);width:7em;font-weight:700;white-space:nowrap}
@@ -184,7 +191,7 @@ const mk=p=>p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const md=s=>{const [y,m,d]=String(s||'').split('-');return y?`${+m}.${+d}`:''};
 function hangul(n){n=Math.floor(Number(n)||0);if(!n)return'영';const D=['','일','이','삼','사','오','육','칠','팔','구'],U=['','십','백','천'],B=['','만','억','조'];let s='',i=0;while(n>0){let x=n%10000,c='';for(let j=0;j<4&&x>0;j++){const g=x%10;if(g)c=D[g]+U[j]+c;x=Math.floor(x/10)}if(c)s=c+B[i]+s;n=Math.floor(n/10000);i++}return s}
 
-const DEF={id:'cfg',company:'나의 주식회사',dept:'살림부',drafter:'나',line:[{t:'과장',n:'김과장'},{t:'부장',n:'박부장'},{t:'대표',n:'최대표'}],cats:['식대','카페·간식','교통비','소모품비','통신비','도서·문구','의류·잡화','문화·여가','의료비','주거·공과금','기타'],methods:['신용카드','체크카드','현금','계좌이체','간편결제'],seq:0};
+const DEF={id:'cfg',company:'나의 주식회사',dept:'살림부',drafter:'나',line:[{t:'과장',n:'김과장'},{t:'부장',n:'박부장'},{t:'대표',n:'최대표'}],cats:['식대','카페·간식','교통비','소모품비','통신비','도서·문구','의류·잡화','문화·여가','의료비','주거·공과금','기타'],methods:['신용카드','체크카드','현금','계좌이체','간편결제'],seq:0,speed:'빠르게',strict:'보통'};
 let cfg=JSON.parse(JSON.stringify(DEF)),R=[],D=[],view='wait',openId=null,rFilter='전체',dFilter='전체',editId=null,pendImg=null,justStamped=-1,statM='';
 
 /* ---------- 저장 ---------- */
@@ -236,10 +243,10 @@ const emptyArt=`<svg viewBox="0 0 150 110" aria-hidden="true"><rect x="22" y="8"
 function updWait(){const n=D.filter(d=>d.status==='진행').length,b=$('#nWait');b.hidden=!n;b.textContent=n;$('#coName').textContent=cfg.company||'나의 주식회사';$('#who').innerHTML=`${esc(cfg.dept)} <b>${esc(cfg.drafter)}</b>님 환영합니다`}
 
 /* ---------- 결재 대기 ---------- */
-function docRow(d){const cur=d.line[d.step];return`<button class="it" data-doc="${esc(d.id)}"><span class="d">${esc(md(d.date))}<br><small>${esc(d.no)}</small></span><span><b>${esc(d.title)}</b><small>${d.status==='진행'&&cur?`${esc(cur.t)} ${esc(cur.n)} 결재 차례`:`영수증 ${d.items.length}장`}</small><br><span class="tag t-${esc(d.status)}">${esc(d.status==='진행'?'결재중':d.status)}</span></span><span class="m">${won(d.total)}원</span></button>`}
+function docRow(d){const cur=d.line[d.step];return`<button class="it" data-doc="${esc(d.id)}"><span class="d">${esc(md(d.date))}<br><small>${esc(d.no)}</small></span><span><b>${esc(d.title)}</b><small>${d.status==='진행'&&cur?`${esc(cur.t)} ${esc(cur.n)} 검토 중`:`영수증 ${d.items.length}장`}</small><br><span class="tag t-${esc(d.status)}">${esc(d.status==='진행'?'결재중':d.status)}</span></span><span class="m">${won(d.total)}원</span></button>`}
 function vWait(){const L=D.filter(d=>d.status==='진행').sort(byDate);
-  $('#v').innerHTML=L.length?`<h2 class="ttl">결재 대기 문서 <span style="color:var(--red)">${L.length}</span>건</h2><div class="list">${L.map(docRow).join('')}</div>`
-  :`<div class="card empty">${emptyArt}<h2>결재할 문서가 없어요</h2><p>영수증을 올리고 지출결의서를 상신하면 여기에 올라와요.</p><div class="acts" style="justify-content:center"><a class="btn pri" href="#receipts" style="display:inline-grid;place-items:center;text-decoration:none">영수증 등록</a><a class="btn" href="#new" style="display:inline-grid;place-items:center;text-decoration:none;color:inherit">결의서 작성</a></div></div>`}
+  $('#v').innerHTML=L.length?`<h2 class="ttl">결재 진행 중인 문서 <span style="color:var(--red)">${L.length}</span>건</h2><div class="list">${L.map(docRow).join('')}</div>`
+  :`<div class="card empty">${emptyArt}<h2>진행 중인 결재가 없어요</h2><p>영수증을 올리고 지출결의서를 상신하면, 과장·부장·대표가 차례로 검토해요.</p><div class="acts" style="justify-content:center"><a class="btn pri" href="#receipts" style="display:inline-grid;place-items:center;text-decoration:none">영수증 등록</a><a class="btn" href="#new" style="display:inline-grid;place-items:center;text-decoration:none;color:inherit">결의서 작성</a></div></div>`}
 
 /* ---------- 영수증함 ---------- */
 function vReceipts(){
@@ -296,9 +303,9 @@ function vNew(){const free=R.filter(r=>rstat(r)==='미청구').sort(byDate);cons
     cfg.seq=(cfg.seq||0)+1;const y=new Date().getFullYear();
     const doc={id:mk('dc'),no:`지출-${y}-${String(cfg.seq).padStart(4,'0')}`,title:$('#nTitle').value.trim()||'지출 결의',memo:$('#nMemo').value.trim(),date:today(),created:nowStr(),company:cfg.company,dept:cfg.dept,drafter:cfg.drafter,items,total:items.reduce((a,r)=>a+r.amount,0),
       line:[{t:'담당',n:cfg.drafter,s:'승인',d:today()},...cfg.line.map(l=>({t:l.t,n:l.n,s:'대기'}))],step:1,rot:Math.round(Math.random()*16-10)};
-    if(doc.line.length===1){doc.status='완료';doc.done=nowStr()}else doc.status='진행';
+    if(doc.line.length===1){doc.status='완료';doc.done=nowStr()}else{doc.status='진행';doc.line[0].at=nowStr();doc.line[1].due=Date.now()+delay()}
     D.push(doc);await save(cfg);await save(doc);for(const r of R)if(ids.includes(r.id)){r.docId=doc.id;save(r)}
-    toast('상신했어요');justStamped=0;openId=doc.id;location.hash='#wait';if(view==='wait')show()}}
+    toast('상신했습니다. 결재자들이 검토를 시작해요.');justStamped=0;openId=doc.id;location.hash='#wait';if(view==='wait')show()}}
 
 /* ---------- 문서함 ---------- */
 function vDocs(){const F=['전체','진행','완료','반려','회수'];const L=D.filter(d=>dFilter==='전체'||d.status===dFilter).sort(byDate);
@@ -309,14 +316,15 @@ function vDocs(){const F=['전체','진행','완료','반려','회수'];const L=
 function vDoc(d){
   const cur=d.status==='진행'?d.line[d.step]:null,canBack=d.status==='진행'&&d.step===1;
   const cells=d.line.map((l,i)=>{const rot=((d.rot||-8)+i*5)%14-4;let c='';
-    if(l.s==='승인')c=`<span class="ok${i===justStamped?' new':''}"><b>승인</b><small>${esc(l.n)}</small></span>`;
+    if(l.s==='승인')c=`<span class="ok${i===justStamped?' new':''}"><b>${i===0?'상신':'승인'}</b><small>${esc(l.n)}</small></span>`;
     else if(l.s==='반려')c=`<span class="ok no${i===justStamped?' new':''}"><b>반려</b><small>${esc(l.n)}</small></span>`;
     return`<td class="s${cur&&i===d.step?' now':''}">${c}</td>`}).join('');
   $('#v').innerHTML=`<div class="tools"><button class="btn" id="back">← 목록</button><span class="sp"></span>
-   ${cur?`<button class="btn red" id="aNo">반려</button><button class="btn pri" id="aYes">${esc(cur.t)} ${esc(cur.n)}(으)로 승인</button>`:''}
+   
    ${canBack?'<button class="btn" id="aBack">회수</button>':''}
    ${d.status==='반려'||d.status==='회수'?'<button class="btn" id="aDel" style="color:var(--red)">문서 삭제</button><a class="btn pri" href="#new" style="display:inline-grid;place-items:center;text-decoration:none">다시 작성</a>':''}</div>
-  ${cur?`<div class="turn">지금 <b>${esc(cur.t)} ${esc(cur.n)}</b>의 결재 차례예요. 승인하면 결재란에 도장이 찍혀요.</div>`:''}
+  ${cur?`<div class="turn"><b>${esc(cur.t)} ${esc(cur.n)}</b>님이 문서를 검토하고 있습니다<span class="dots"></span></div>`:''}
+  <div class="card" style="margin-bottom:14px;max-width:820px"><h2>결재 진행 현황</h2><table class="prog stack"><thead><tr><th>순번</th><th>직급</th><th>결재자</th><th>상태</th><th>결재 일시</th><th>결재 의견</th></tr></thead><tbody>${d.line.map((l,i)=>{const st=i===0?'기안':l.s==='승인'?'승인':l.s==='반려'?'반려':d.status==='진행'&&i===d.step?'검토 중':d.status==='진행'?'대기':'-';return`<tr class="${i===justStamped?'hl':''}"><td>${i+1}</td><td>${esc(l.t)}</td><td>${esc(l.n)}</td><td><span class="st st-${esc(st.replace(' ',''))}">${esc(st)}</span></td><td>${esc(i===0?(l.at||d.created):(l.at||''))}</td><td>${esc(i===0?(d.memo||''):(l.c||''))}</td></tr>`}).join('')}</tbody></table></div>
   <article class="paper"><div class="ph"><div><div class="co">${esc(d.company||cfg.company)}</div><h1 class="pt">지출결의서</h1></div>
    <table class="sign"><tr><th rowspan="3" class="v">결<br>재</th>${d.line.map(l=>`<th>${esc(l.t)}</th>`).join('')}</tr><tr>${cells}</tr><tr>${d.line.map(l=>`<td class="dt">${l.d?esc(md(l.d)):''}</td>`).join('')}</tr></table></div>
    <table class="info"><tr><th>문서번호</th><td>${esc(d.no)}</td></tr><tr><th>기안일</th><td>${esc(d.created)}</td></tr><tr><th>기안부서</th><td>${esc(d.dept)}</td></tr><tr><th>기안자</th><td>${esc(d.drafter)}</td></tr><tr><th>제목</th><td>${esc(d.title)}</td></tr><tr><th>상태</th><td><span class="tag t-${esc(d.status)}">${esc(d.status==='진행'?'결재중':d.status)}</span>${d.done?' · '+esc(d.done):''}</td></tr></table>
@@ -325,18 +333,40 @@ function vDoc(d){
    <tbody>${d.items.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(md(r.date))}</td><td>${esc(r.place)}${r.memo?`<br><small class="note">${esc(r.memo)}</small>`:''}</td><td>${esc(r.cat)}</td><td>${esc(r.method)}</td><td class="n">${won(r.amount)}</td></tr>`).join('')}</tbody>
    <tfoot><tr><td colspan="5" style="text-align:center">합 계</td><td class="n">${won(d.total)}</td></tr></tfoot></table>
    <div class="memo"><h4>적 요</h4>${esc(d.memo||'위와 같이 지출하였음.')}</div>
-   ${d.line.filter(l=>l.c).map(l=>`<div class="rej"><b>${esc(l.t)} ${esc(l.n)} 반려 의견</b><br>${esc(l.c)}</div>`).join('')}
+   ${d.line.filter(l=>l.s==='반려'&&l.c).map(l=>`<div class="rej"><b>${esc(l.t)} ${esc(l.n)} 반려 의견</b><br>${esc(l.c)}</div>`).join('')}
    <div class="att" id="att"></div>
    <div class="pf">위 금액을 청구하오니 결재하여 주시기 바랍니다.<br>${esc(d.date.replace(/-/g,'. '))}.<br><span>기안자 ${esc(d.drafter)}</span></div>
   </article>`;
   justStamped=-1;
   $('#back').onclick=()=>{openId=null;show()};
-  if(cur){$('#aYes').onclick=async()=>{cur.s='승인';cur.d=today();justStamped=d.step;d.step++;if(d.step>=d.line.length){d.status='완료';d.done=nowStr()}await save(d);toast(d.status==='완료'?'최종 승인됐어요':'승인했어요');updWait();vDoc(d)};
+  if(false){$('#aYes').onclick=async()=>{cur.s='승인';cur.d=today();justStamped=d.step;d.step++;if(d.step>=d.line.length){d.status='완료';d.done=nowStr()}await save(d);toast(d.status==='완료'?'최종 승인됐어요':'승인했어요');updWait();vDoc(d)};
     $('#aNo').onclick=async()=>{const why=await ask({title:`${cur.t} ${cur.n} 반려`,input:'반려 사유',ok:'반려하기',danger:true});if(why===null)return;cur.s='반려';cur.d=today();cur.c=why||'사유 없음';justStamped=d.step;d.status='반려';await save(d);release(d);toast('반려했어요. 영수증은 다시 청구할 수 있어요.');updWait();vDoc(d)}}
   if(canBack)$('#aBack').onclick=async()=>{if(!await ask({title:'문서를 회수할까요?',body:'아직 아무도 결재하지 않았어요. 회수하면 영수증을 다시 청구할 수 있어요.',ok:'회수'}))return;d.status='회수';await save(d);release(d);updWait();vDoc(d)};
   if($('#aDel'))$('#aDel').onclick=async()=>{if(!await ask({title:'문서를 삭제할까요?',body:esc(d.no+' '+d.title),ok:'삭제',danger:true}))return;D=D.filter(x=>x!==d);await remove(d.id);openId=null;updWait();show()};
   (async()=>{const box=$('#att');for(const r of d.items)if(r.img){const s=await getImg(r.id);if(s&&$('#att')===box){const b=document.createElement('button');b.title=r.place;b.innerHTML=`<img alt="" src="${esc(s)}">`;b.onclick=()=>showImg(r.id);box.appendChild(b)}}})()}
 function release(d){for(const r of R)if(r.docId===d.id){r.docId=null;save(r)}}
+
+/* ---------- 가상 결재자 ---------- */
+const SPEED={'빠르게':[10,30],'보통':[60,300],'현실적으로':[1800,14400]};
+const OKC=['확인했습니다.','승인합니다.','수고하셨습니다.','이상 없습니다.','확인. 영수증 잘 챙겨 주세요.','검토 완료.','좋습니다.'];
+const at=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function delay(){const [a,b]=SPEED[cfg.speed]||SPEED['빠르게'];return 1000*(a+Math.random()*(b-a))}
+function rejP(d){let p={'너그럽게':.03,'보통':.1,'깐깐하게':.28}[cfg.strict]??.1;if(d.items.some(r=>!r.img))p+=.08;if(d.items.some(r=>r.amount>=300000))p+=.08;if(!d.memo)p+=.04;return Math.min(p,.65)}
+function why(d){const o=[];if(d.items.some(r=>!r.img))o.push('영수증 사진(증빙)이 빠진 건이 있습니다. 첨부 후 재상신 바랍니다.');if(d.items.some(r=>r.amount>=300000))o.push('금액이 큰 건이 있습니다. 사용 목적을 적요에 보완 바랍니다.');if(d.items.some(r=>/문화|여가|의류|잡화/.test(r.cat)))o.push('업무 관련성 확인이 필요합니다.');if(!d.memo)o.push('적요가 비어 있습니다. 내용 보완 바랍니다.');o.push('계정과목 다시 확인 바랍니다.','사용 일자 확인 바랍니다.');return rnd(o)}
+function tick(){const now=Date.now(),msgs=[];
+  for(const d of D){if(d.status!=='진행')continue;let ch=false;
+    while(d.status==='진행'){const l=d.line[d.step];if(!l){d.status='완료';ch=true;break}
+      if(!l.due){l.due=now+delay();ch=true;break}if(l.due>now)break;ch=true;const w=l.due;
+      if(Math.random()<rejP(d)/Math.max(1,d.line.length-1)){l.s='반려';l.d=at(w).slice(0,10);l.at=at(w);l.c=why(d);d.status='반려';release(d);msgs.push([d,`${l.t} ${l.n}님이 문서를 반려했습니다.`]);break}
+      l.s='승인';l.d=at(w).slice(0,10);l.at=at(w);{const used=d.line.map(x=>x.c);const pool=OKC.filter(x=>!used.includes(x));l.c=rnd(pool.length?pool:OKC)}d.step++;
+      if(d.step>=d.line.length){d.status='완료';d.done=at(w);msgs.push([d,`최종 승인되었습니다. (${l.t} ${l.n})`])}
+      else{d.line[d.step].due=w+delay();msgs.push([d,`${l.t} ${l.n}님이 승인했습니다.`])}}
+    if(ch)save(d)}
+  if(!msgs.length)return;const [d,m]=msgs[msgs.length-1];toast(`[${d.no}] ${m}`);updWait();
+  if(openId&&(view==='wait'||view==='docs')){const o=D.find(x=>x.id===openId);if(o){const k=o.line.findIndex(x=>x.at&&msgs.some(([y])=>y===o));justStamped=o.status==='진행'?o.step-1:o.line.map(x=>x.s).lastIndexOf(o.status==='반려'?'반려':'승인');vDoc(o)}}
+  else if(view==='wait')vWait();else if(view==='docs')vDocs();else if(view==='receipts')listR()}
+setInterval(tick,2000);
 
 /* ---------- 통계 ---------- */
 function vStats(){const ym=s=>String(s||'').slice(0,7);const months=[...new Set([ym(today()),...R.map(r=>ym(r.date))])].filter(Boolean).sort().reverse();if(!months.includes(statM))statM=months[0];
@@ -356,6 +386,8 @@ function vSettings(){let line=plain(cfg.line);
   <div class="row2"><label class="f"><span>부서</span><input id="sDept" maxlength="20" value="${esc(cfg.dept)}"></label><label class="f"><span>기안자 (나)</span><input id="sMe" maxlength="10" value="${esc(cfg.drafter)}"></label></div>
   <span class="note">결재선 (위에서부터 차례로 결재)</span><div id="sLine" style="margin-top:6px"></div>
   <button type="button" class="btn" id="sAdd" style="margin-bottom:14px">+ 결재자 추가</button>
+  <div class="row2"><label class="f"><span>결재 속도</span><select id="sSpd">${Object.keys(SPEED).map(k=>`<option${k===cfg.speed?' selected':''}>${k}</option>`).join('')}</select></label><label class="f"><span>결재자 성격</span><select id="sStr">${['너그럽게','보통','깐깐하게'].map(k=>`<option${k===cfg.strict?' selected':''}>${k}</option>`).join('')}</select></label></div>
+  <p class="note" style="margin-top:-4px">빠르게 10~30초 · 보통 1~5분 · 현실적으로 30분~4시간 간격. 사진 없는 영수증, 큰 금액, 빈 적요는 반려될 확률이 올라가요.</p>
   <label class="f"><span>계정과목 (쉼표로 구분)</span><textarea id="sCats" rows="2">${esc(cfg.cats.join(', '))}</textarea></label>
   <label class="f"><span>결제수단 (쉼표로 구분)</span><input id="sMet" value="${esc(cfg.methods.join(', '))}"></label>
   <button class="btn pri">설정 저장</button><p class="note">결재선을 바꿔도 이미 상신한 문서는 그대로예요.</p></form>
@@ -368,7 +400,7 @@ function vSettings(){let line=plain(cfg.line);
   $('#sLine').onclick=e=>{const x=e.target.dataset.x;if(x!==undefined){line.splice(+x,1);draw()}};
   $('#sAdd').onclick=()=>{if(line.length>=6)return toast('결재자는 6명까지예요');line.push({t:'이사',n:'정이사'});draw()};
   $('#sf').onsubmit=async e=>{e.preventDefault();const sp=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
-    Object.assign(cfg,{company:$('#sCo').value.trim()||'나의 주식회사',dept:$('#sDept').value.trim(),drafter:$('#sMe').value.trim()||'나',line:line.filter(l=>l.t.trim()||l.n.trim()).map(l=>({t:l.t.trim()||'결재',n:l.n.trim()||l.t.trim()})),cats:sp($('#sCats').value).length?sp($('#sCats').value):DEF.cats,methods:sp($('#sMet').value).length?sp($('#sMet').value):DEF.methods});
+    Object.assign(cfg,{speed:$('#sSpd').value,strict:$('#sStr').value,company:$('#sCo').value.trim()||'나의 주식회사',dept:$('#sDept').value.trim(),drafter:$('#sMe').value.trim()||'나',line:line.filter(l=>l.t.trim()||l.n.trim()).map(l=>({t:l.t.trim()||'결재',n:l.n.trim()||l.t.trim()})),cats:sp($('#sCats').value).length?sp($('#sCats').value):DEF.cats,methods:sp($('#sMet').value).length?sp($('#sMet').value):DEF.methods});
     await save(cfg);updWait();toast('설정을 저장했어요')};
   $('#bCopy').onclick=async()=>{const t=JSON.stringify({v:1,cfg,R,D});$('#bk').value=t;try{await navigator.clipboard.writeText(t);toast('복사했어요. 메모장 같은 곳에 붙여 두세요.')}catch(e){$('#bk').select();toast('아래 글자를 직접 복사해 주세요')}};
   $('#bLoad').onclick=async()=>{let o;try{o=JSON.parse($('#bk').value)}catch(e){return toast('백업 글자가 올바르지 않아요')}if(!o||!Array.isArray(o.R)||!Array.isArray(o.D))return toast('백업 글자가 올바르지 않아요');
