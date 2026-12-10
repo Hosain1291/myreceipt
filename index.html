@@ -120,6 +120,12 @@ table{border-collapse:collapse;width:100%}
 .stamp.sq{border-radius:4px;width:48px;height:34px;font-size:14px}
 .stamp.new{animation:thump .55s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes thump{0%{transform:scale(2.3) rotate(var(--r));opacity:0}55%{opacity:.95}100%{transform:scale(1) rotate(var(--r));opacity:.88}}
+.ok{position:absolute;inset:0;display:grid;place-content:center;gap:2px;text-align:center;color:var(--lea);line-height:1.2}
+:root[data-theme=dark] .ok{color:#9cc0f5}
+.ok b{font-size:14px;font-weight:700}.ok small{font-size:11px;color:var(--mut)}
+.ok.no{color:var(--red)}
+.ok.new{animation:pop .45s ease-out both}
+@keyframes pop{0%{opacity:0;transform:scale(1.4)}100%{opacity:1;transform:none}}
 .info{border:2px solid light-dark(#555,#aaa);font-size:14px;margin-bottom:16px}
 .info th,.info td{border:1px solid light-dark(#888,#777);padding:7px 10px;text-align:left}
 .info th{background:var(--soft);width:7em;font-weight:700;white-space:nowrap}
@@ -303,8 +309,8 @@ function vDocs(){const F=['전체','진행','완료','반려','회수'];const L=
 function vDoc(d){
   const cur=d.status==='진행'?d.line[d.step]:null,canBack=d.status==='진행'&&d.step===1;
   const cells=d.line.map((l,i)=>{const rot=((d.rot||-8)+i*5)%14-4;let c='';
-    if(l.s==='승인')c=`<span class="stamp${i===justStamped?' new':''}" style="--r:${rot}deg;font-size:${l.n.length>3?12:l.n.length>2?14:16}px">${esc(l.n)}</span>`;
-    else if(l.s==='반려')c=`<span class="stamp sq${i===justStamped?' new':''}" style="--r:${rot}deg">반려</span>`;
+    if(l.s==='승인')c=`<span class="ok${i===justStamped?' new':''}"><b>승인</b><small>${esc(l.n)}</small></span>`;
+    else if(l.s==='반려')c=`<span class="ok no${i===justStamped?' new':''}"><b>반려</b><small>${esc(l.n)}</small></span>`;
     return`<td class="s${cur&&i===d.step?' now':''}">${c}</td>`}).join('');
   $('#v').innerHTML=`<div class="tools"><button class="btn" id="back">← 목록</button><span class="sp"></span>
    ${cur?`<button class="btn red" id="aNo">반려</button><button class="btn pri" id="aYes">${esc(cur.t)} ${esc(cur.n)}(으)로 승인</button>`:''}
@@ -321,7 +327,7 @@ function vDoc(d){
    <div class="memo"><h4>적 요</h4>${esc(d.memo||'위와 같이 지출하였음.')}</div>
    ${d.line.filter(l=>l.c).map(l=>`<div class="rej"><b>${esc(l.t)} ${esc(l.n)} 반려 의견</b><br>${esc(l.c)}</div>`).join('')}
    <div class="att" id="att"></div>
-   <div class="pf">위 금액을 청구하오니 결재하여 주시기 바랍니다.<br>${esc(d.date.replace(/-/g,'. '))}.<br><span class="sig">기안자 ${esc(d.drafter)} <span class="stamp" style="--r:-6deg">${esc(d.drafter.slice(0,3))}</span></span></div>
+   <div class="pf">위 금액을 청구하오니 결재하여 주시기 바랍니다.<br>${esc(d.date.replace(/-/g,'. '))}.<br><span>기안자 ${esc(d.drafter)}</span></div>
   </article>`;
   justStamped=-1;
   $('#back').onclick=()=>{openId=null;show()};
